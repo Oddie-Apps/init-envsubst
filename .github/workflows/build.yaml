@@ -1,0 +1,38 @@
+name: Build init-envsubst image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - ".github/workflows/build.yaml"
+  workflow_dispatch:
+  schedule:
+    # Weekly rebuild to pick up alpine package patches
+    - cron: "0 6 * * 1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/oddie-apps/init-envsubst:latest
+            ghcr.io/oddie-apps/init-envsubst:alpine-3.21
+            ghcr.io/oddie-apps/init-envsubst:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/oddie-apps/init-envsubst
+            org.opencontainers.image.description=Alpine + envsubst + curl + jq, baked in for K8s init containers
