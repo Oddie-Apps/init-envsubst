@@ -35,10 +35,6 @@ jobs:
           mkdir -p ~/.docker
           F_AUTH=$(printf "%s:%s" "julian" "${{ secrets.FORGE_PUSH_TOKEN }}" | base64 -w0)
           echo "{\"auths\":{\"forge.oddie.app\":{\"auth\":\"$F_AUTH\"}}}" > ~/.docker/config.json
-      - name: Login to GHCR (dual-push mirror during transition)
-        run: |
-          G_AUTH=$(printf "%s:%s" "jlxq0" "${{ secrets.GHCR_TOKEN }}" | base64 -w0)
-          jq --arg a "$G_AUTH" '.auths["ghcr.io"] = {auth: $a}' ~/.docker/config.json > /tmp/d && mv /tmp/d ~/.docker/config.json
       - name: Build and push (concurrent dual-registry)
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
@@ -46,5 +42,4 @@ jobs:
             --frontend dockerfile.v0 \
             --local context=. \
             --local dockerfile=. \
-            --output "type=image,\"name=forge.oddie.app/${IMAGE_NAME}:latest,forge.oddie.app/${IMAGE_NAME}:alpine-3.21,forge.oddie.app/${IMAGE_NAME}:sha-${SHORT_SHA}\",push=true" \
-            --output "type=image,\"name=ghcr.io/${IMAGE_NAME}:latest,ghcr.io/${IMAGE_NAME}:alpine-3.21,ghcr.io/${IMAGE_NAME}:sha-${SHORT_SHA}\",push=true"
+            --output "type=image,\"name=forge.oddie.app/${IMAGE_NAME}:latest,forge.oddie.app/${IMAGE_NAME}:alpine-3.21,forge.oddie.app/${IMAGE_NAME}:sha-${SHORT_SHA}\",push=true"
