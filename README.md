@@ -18,8 +18,8 @@ initContainers:
 ## Tags
 
 - `latest` — current alpine 3.21 build
-- `alpine-3.21` — pinned to alpine 3.21
-- `<git-sha>` — immutable per commit
+- `alpine-3.21` — the build of 2026-05-25 that production runs; CI no longer moves it
+- `sha-<git-sha>` — per commit; the weekly rebuild overwrites it
 
 ## Build cadence
 
