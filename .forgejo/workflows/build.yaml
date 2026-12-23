@@ -18,12 +18,10 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     container:
-      image: forge.oddie.app/julian/ci-elixir:1.19.5-otp-28
+      image: forge.oddie.app/jlxq0/ci-elixir:1.19.5-otp-28
       credentials:
-        username: julian
+        username: jlxq0
         password: ${{ secrets.FORGE_PUSH_TOKEN }}
-    env:
-      BUILDKIT_HOST: tcp://10.0.1.57:1234
     defaults:
       run:
         shell: bash
@@ -33,13 +31,23 @@ jobs:
       - name: Login to Forgejo registry
         run: |
           mkdir -p ~/.docker
-          F_AUTH=$(printf "%s:%s" "julian" "${{ secrets.FORGE_PUSH_TOKEN }}" | base64 -w0)
+          F_AUTH=$(printf "%s:%s" "jlxq0" "${{ secrets.FORGE_PUSH_TOKEN }}" | base64 -w0)
           echo "{\"auths\":{\"forge.oddie.app\":{\"auth\":\"$F_AUTH\"}}}" > ~/.docker/config.json
-      - name: Build and push (concurrent dual-registry)
+      # The tag alpine-3.21 is NOT pushed. The Matrix pods on fondue run that tag
+      # without a digest, so pushing it would swap their image at the next restart
+      # with nobody deciding it. Move them by changing the tag in oddie-apps/platform.
+      - name: Build and push
         run: |
+          # buildkitd runs on the runner host: reach it at this container's gateway.
+          GW="$(ip -4 route show default 2>/dev/null | awk 'NR==1{print $3}')"
+          if [ -z "$GW" ]; then
+            h=$(awk '$2=="00000000"{print $3; exit}' /proc/net/route)
+            GW=$(printf '%d.%d.%d.%d' "0x${h:6:2}" "0x${h:4:2}" "0x${h:2:2}" "0x${h:0:2}")
+          fi
+          export BUILDKIT_HOST="tcp://${GW}:1234"
           SHORT_SHA="${GITHUB_SHA::7}"
           buildctl build \
             --frontend dockerfile.v0 \
             --local context=. \
             --local dockerfile=. \
-            --output "type=image,\"name=forge.oddie.app/${IMAGE_NAME}:latest,forge.oddie.app/${IMAGE_NAME}:alpine-3.21,forge.oddie.app/${IMAGE_NAME}:sha-${SHORT_SHA}\",push=true"
+            --output "type=image,\"name=forge.oddie.app/${IMAGE_NAME}:latest,forge.oddie.app/${IMAGE_NAME}:sha-${SHORT_SHA}\",push=true"
